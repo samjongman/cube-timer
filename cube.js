@@ -107,6 +107,7 @@ function decodeFacelets(v) {
 }
 const valid = fl => typeof fl === 'string' && fl.length === 54 && [...'URFDLB'].every(f => fl.split(f).length === 10);
 
+const errText = e => { if (e == null) return String(e); if (typeof e !== 'object') return String(e); const parts = [e.name, e.message, e.code].filter(x => x != null && x !== ''); if (parts.length) return parts.join(' '); try { return JSON.stringify(e); } catch { return String(e); } };
 const say = t => { const h = document.getElementById('hint'); if (h) { h.textContent = t; h.style.color = 'var(--warn)'; } };
 async function connect(all) {
   if (!navigator.bluetooth) { const t = 'This browser has no Bluetooth for web pages. On iPhone, open this page in the Bluefy app.'; setState(t); say(t); return; }
@@ -114,13 +115,13 @@ async function connect(all) {
     if (device && all) device = null;
     if (!device) {
       say(all ? 'Pick your cube (GAN-…) from the list.' : 'Looking for the cube: turn it a little to wake it, then pick GAN-… from the list.');
-      const opts = { optionalServices: [0x180a, ch('fff0')] };
+      const opts = { optionalServices: [ch('180a'), ch('fff0')] };
       device = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, ...opts } : { filters: [{ namePrefix: 'GAN' }], ...opts });
       say('Connecting to ' + (device.name || 'the cube') + '…');
       device.addEventListener('gattserverdisconnected', () => { connected = false; setState('disconnected, reconnecting…'); setTimeout(run, 1000); });
     }
     await run();
-  } catch (e) { device = null; const t = 'Not connected: ' + (e.name || '') + ' ' + e.message; setState(t); say(t + ' (if the cube was not listed, wake it by turning it, or try Show all devices)'); }
+  } catch (e) { device = null; const t = 'Not connected: ' + errText(e); setState(t); say(t + ' (if the cube was not listed, wake it by turning it, or try Show all devices)'); }
 }
 let running = false;
 async function run() {
@@ -129,9 +130,9 @@ async function run() {
   try {
     setState('connecting');
     const gatt = await device.gatt.connect();
-    const info = await gatt.getPrimaryService(0x180a), svc = await gatt.getPrimaryService(ch('fff0'));
-    const vb = bytes(await (await info.getCharacteristic(0x2a28)).readValue());
-    const hw = bytes(await (await info.getCharacteristic(0x2a23)).readValue());
+    const info = await gatt.getPrimaryService(ch('180a')), svc = await gatt.getPrimaryService(ch('fff0'));
+    const vb = bytes(await (await info.getCharacteristic(ch('2a28'))).readValue());
+    const hw = bytes(await (await info.getCharacteristic(ch('2a23'))).readValue());
     const version = vb[0] << 16 | vb[1] << 8 | vb[2];
     const { dec, enc } = makeCodec(version, hw);
     const [f2, f5, f7] = await Promise.all(['fff2', 'fff5', 'fff7'].map(n => svc.getCharacteristic(ch(n))));
@@ -164,7 +165,7 @@ async function run() {
     }
   } catch (e) {
     connected = false;
-    setState('connection lost (' + e.message + '), retrying…');
+    setState('connection lost (' + errText(e) + '), retrying…'); say('Connection lost: ' + errText(e) + ' (retrying)');
     setTimeout(() => { running = false; run(); }, 1500);
     return;
   }

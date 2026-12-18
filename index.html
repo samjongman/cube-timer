@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script src="cube.js"></script>
+<script src="cube.js?v=202612181746"></script>
 <title>GAN 356i timer</title>
 <style>
   :root { --bg:#14161a; --panel:#1d2026; --line:#2c3038; --text:#e8eaed; --muted:#8b919c; --ok:#4cc38a; --warn:#e5a63b; }
@@ -93,7 +93,7 @@
   <div id="stage"><div id="cube"></div></div>
 </main>
 <aside>
-  <h1>GAN 356i timer</h1>
+  <div class="small" style="float:right">version 202612181746</div><h1>GAN 356i timer</h1>
   <div id="connectbar">
     <button class="main" onclick="connectCube()">Connect cube</button>
     <button onclick="connectCube(true)">Show all devices</button>
@@ -303,7 +303,7 @@ setStatus = (t, cls) => { _set(t, cls); const s = document.getElementById('statu
 // keep the screen on while connected (where the browser allows it)
 addEventListener('cube', ({ detail: m }) => { if (m.type === 'state' && m.status === 'connected' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); });
 </script>
-<script src="timer.js"></script>
-<script src="calib.js"></script>
+<script src="timer.js?v=202612181746"></script>
+<script src="calib.js?v=202612181746"></script>
 </body>
 </html>
