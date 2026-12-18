@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="cube.js"></script>
+<title>GAN 356i timer</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --line:#2c3038; --text:#e8eaed; --muted:#8b919c; --ok:#4cc38a; --warn:#e5a63b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; display:grid; grid-template-columns: minmax(0,1fr) 360px; min-height:100vh; }
+  main { display:flex; flex-direction:column; min-height:100vh; }
+  #stage { flex:1; display:flex; align-items:center; justify-content:center; perspective:900px; overflow:hidden; min-height:300px; }
+  #cube { width:180px; height:180px; position:relative; transform-style:preserve-3d; }
+  .face { position:absolute; width:180px; height:180px; display:grid; grid-template-columns:repeat(3,1fr); gap:5px; padding:5px; background:#0b0b0b; border-radius:10px; backface-visibility:hidden; }
+  .face div { border-radius:6px; }
+  .f-F { transform: translateZ(90px); }
+  .f-B { transform: rotateY(180deg) translateZ(90px); }
+  .f-R { transform: rotateY(90deg) translateZ(90px); }
+  .f-L { transform: rotateY(-90deg) translateZ(90px); }
+  .f-U { transform: rotateX(90deg) translateZ(90px); }
+  .f-D { transform: rotateX(-90deg) translateZ(90px); }
+  aside { background:var(--panel); border-left:1px solid var(--line); padding:18px; display:flex; flex-direction:column; gap:16px; max-height:100vh; overflow:auto; position:sticky; top:0; }
+  h1 { font-size:16px; margin:0; }
+  .row { display:flex; justify-content:space-between; color:var(--muted); }
+  .row b { color:var(--text); font-weight:600; }
+  #status.ok { color:var(--ok); } #status.warn { color:var(--warn); }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ok); width:0; }
+  #moves { font:15px ui-monospace, monospace; line-height:1.7; min-height:110px; max-height:200px; overflow:auto; word-spacing:4px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  #moves span:last-child { color:var(--ok); font-weight:700; }
+  button, select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  .ctl { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  label { color:var(--muted); display:flex; gap:4px; align-items:center; }
+  .small { font-size:12px; color:var(--muted); }
+  #raw { font:12px ui-monospace, monospace; color:var(--muted); }
+  #timerbox { padding:26px 28px 0; text-align:center; }
+  #scramble { font:600 22px/1.6 ui-monospace, monospace; word-spacing:6px; min-height:36px; }
+  #scramble span.done { color:#4a505a; }
+  #scramble span.cur { color:var(--bg); background:var(--warn); border-radius:5px; padding:0 4px; }
+  #fix { font:600 18px ui-monospace, monospace; color:#ff6b5a; min-height:28px; margin-top:4px; }
+  #clock { font:700 clamp(64px,11vw,128px)/1.1 ui-monospace, monospace; font-variant-numeric:tabular-nums; margin-top:6px; }
+  #clock.insp { color:var(--warn); } #clock.run { color:var(--text); } #clock.done { color:var(--ok); } #clock.idle { color:var(--muted); }
+  #hint { color:var(--muted); min-height:20px; }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .stats div { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  .stats span { display:block; font-size:12px; color:var(--muted); }
+  .stats b { font:700 18px ui-monospace, monospace; }
+  #solves { display:flex; flex-direction:column; gap:4px; }
+  .sv { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  .sv .top { display:grid; grid-template-columns:2.6em 1fr auto; gap:8px; align-items:center; }
+  .sv .t { font:700 16px ui-monospace, monospace; cursor:pointer; }
+  .sv .a { color:var(--muted); font-size:12px; }
+  .sv button { padding:2px 7px; font-size:12px; }
+  .sv button.on { border-color:var(--warn); color:var(--warn); }
+  .sv .more { display:none; font:12px/1.5 ui-monospace, monospace; color:var(--muted); margin-top:6px; word-spacing:3px; }
+  .sv.open .more { display:block; }
+  #calbox { margin:18px 28px 0; padding:16px 18px; background:var(--panel); border:1px solid var(--warn); border-radius:10px; font-size:17px; }
+  #calbox .small { font-size:13px; }
+  .warnt { color:#ff6b5a; font-size:14px; }
+  #connectbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  #connectbar button.main { background:var(--ok); color:#0b0b0b; border-color:var(--ok); font-weight:700; padding:8px 14px; }
+  @media (max-width: 820px) {
+    body { display:block; }
+    main { min-height:0; }
+    #timerbox { padding:14px 12px 0; }
+    #scramble { font-size:18px; word-spacing:3px; }
+    #clock { font-size:min(22vw, 96px); }
+    #calbox { margin:12px; font-size:16px; }
+    #stage { min-height:230px; flex:none; height:34vh; }
+    #cube { transform-origin:center; scale:0.8; }
+    aside { position:static; max-height:none; border-left:0; border-top:1px solid var(--line); padding:14px 12px calc(14px + env(safe-area-inset-bottom)); }
+    button { padding:9px 12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section id="timerbox">
+    <div id="scramble" aria-live="polite"></div>
+    <div id="fix"></div>
+    <div id="clock">0.00</div>
+    <div id="hint">Connecting to the cube…</div>
+  </section>
+  <section id="calbox" hidden>
+    <div class="small" id="calsteps"></div>
+    <div id="calmsg"></div>
+    <div class="bar" style="margin-top:10px"><i id="calprog" style="background:var(--warn)"></i></div>
+    <button id="calclose" style="margin-top:10px">Close</button>
+  </section>
+  <div id="stage"><div id="cube"></div></div>
+</main>
+<aside>
+  <h1>GAN 356i timer</h1>
+  <div id="connectbar">
+    <button class="main" onclick="connectCube()">Connect cube</button>
+    <span class="small" id="status2">–</span>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div>
+    <div class="ctl"><button id="calstart">Calibrate gyro</button> <button id="recentre2" onclick="window.recentre()">Re-centre (C)</button></div>
+    <div class="small" id="calstate" style="margin-top:6px">Gyro not calibrated yet: run Calibrate gyro once (about 30 s).</div>
+  </div>
+  <div class="ctl">
+    <button id="newscr">New scramble</button>
+    <label><input type="checkbox" id="insp" checked> 15 s inspection</label>
+  </div>
+  <div>
+    <div class="row" style="margin-bottom:6px">Solves <b id="nsolves">0</b></div>
+    <div id="solves"></div>
+  </div>
+  <details>
+  <summary class="small">Cube connection, saving and live view</summary>
+  <div class="ctl" style="margin-top:10px">
+    <button onclick="exportSolves()">Export solves</button>
+    <button onclick="document.getElementById('imp').click()">Import solves</button>
+    <input type="file" id="imp" accept=".json,application/json" hidden onchange="importSolves(this.files[0])">
+  </div>
+  <div class="small" style="margin-top:6px">Solves are saved in this browser on this phone. Export sends them as solves.json (for the analyzer, or as a backup).</div>
+  <div style="display:flex;flex-direction:column;gap:16px;margin-top:10px">
+  <div>
+    <div class="row">Status <b id="status">connecting to server…</b></div>
+    <div class="row">Firmware <b id="fw">–</b></div>
+    <div class="row">Battery <b id="bat">–</b></div>
+    <div class="bar"><i id="batbar"></i></div>
+    <div class="row">Gyro updates <b id="rate">–</b></div>
+  </div>
+  <div>
+    <div class="row" style="margin-bottom:6px">Moves <b id="count">0</b></div>
+    <div id="moves"></div>
+  </div>
+  <div class="ctl">
+    <button id="calib">Re-centre (C)</button>
+    <button id="reset">Reset cube to solved</button>
+    <button id="clear">Clear moves</button>
+  </div>
+  <div class="small" id="resetmsg">Solve the real cube, then click <b>Reset cube to solved</b> so the screen matches it.</div>
+  <div class="small">If the screen cube drifts, hold the real one white on top, green facing you, and press <b>C</b>.</div>
+  <details>
+    <summary class="small">Gyro axis mapping (if rotations go the wrong way)</summary>
+    <div class="ctl" style="margin-top:8px">
+      <select id="order">
+        <option value="xzy">x z y</option><option value="xyz">x y z</option>
+        <option value="yxz">y x z</option><option value="yzx" selected>y z x</option>
+        <option value="zxy">z x y</option><option value="zyx">z y x</option>
+      </select>
+      <label><input type="checkbox" id="sx" checked>−X</label>
+      <label><input type="checkbox" id="sy">−Y</label>
+      <label><input type="checkbox" id="sz" checked>−Z</label>
+    </div>
+  </details>
+  <div id="raw"></div>
+  </div></details>
+</aside>
+<script>
+const COLORS = { U:'#f4f4f4', R:'#d6232a', F:'#1fa64a', D:'#ffd400', L:'#ff7a00', B:'#1f5fd6', '?':'#444' };
+const cube = document.getElementById('cube');
+const faces = {};
+for (const f of 'URFDLB') {
+  const el = document.createElement('div');
+  el.className = 'face f-' + f;
+  for (let i = 0; i < 9; i++) el.appendChild(document.createElement('div'));
+  cube.appendChild(el);
+  faces[f] = el;
+}
+function paint(fl) {
+  if (!fl) return;
+  'URFDLB'.split('').forEach((f, fi) => {
+    [...faces[f].children].forEach((c, i) => c.style.background = COLORS[fl[fi * 9 + i]] || '#444');
+  });
+}
+paint('U'.repeat(9) + 'R'.repeat(9) + 'F'.repeat(9) + 'D'.repeat(9) + 'L'.repeat(9) + 'B'.repeat(9));
+
+// quaternion helpers [x,y,z,w]
+const qmul = (a, b) => [
+  a[3]*b[0] + a[0]*b[3] + a[1]*b[2] - a[2]*b[1],
+  a[3]*b[1] - a[0]*b[2] + a[1]*b[3] + a[2]*b[0],
+  a[3]*b[2] + a[0]*b[1] - a[1]*b[0] + a[2]*b[3],
+  a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]];
+const qinv = q => [-q[0], -q[1], -q[2], q[3]];
+const qnorm = q => { const n = Math.hypot(...q) || 1; return q.map(v => v / n); };
+function slerp(a, b, t) {
+  let d = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3];
+  if (d < 0) { b = b.map(v => -v); d = -d; }
+  if (d > 0.9995) return qnorm(a.map((v, i) => v + t * (b[i] - v)));
+  const th = Math.acos(d), s = Math.sin(th);
+  const wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s;
+  return a.map((v, i) => wa * v + wb * b[i]);
+}
+function mapAxes(q) {
+  const v = { x: q[0], y: q[1], z: q[2] };
+  const o = document.getElementById('order').value;
+  const s = ['sx', 'sy', 'sz'].map(id => document.getElementById(id).checked ? -1 : 1);
+  const perm = [v[o[0]], v[o[1]], v[o[2]]].map((c, i) => c * s[i]);
+  const parity = { xyz:1, yzx:1, zxy:1, xzy:-1, yxz:-1, zyx:-1 }[o];
+  const det = parity * s[0] * s[1] * s[2];
+  return [perm[0] * det, perm[1] * det, perm[2] * det, q[3]];
+}
+
+let shown = [0, 0, 0, 1], ref = null, latest = null, buf = [];
+function toCss(q) {
+  const [x, y, z, w] = q;
+  const m = [
+    1 - 2*(y*y + z*z), 2*(x*y - z*w),     2*(x*z + y*w),
+    2*(x*y + z*w),     1 - 2*(x*x + z*z), 2*(y*z - x*w),
+    2*(x*z - y*w),     2*(y*z + x*w),     1 - 2*(x*x + y*y)];
+  // cube space (y up) -> CSS space (y down): P M P with P = diag(1,-1,1)
+  const c = [m[0], -m[1], m[2], -m[3], m[4], -m[5], m[6], -m[7], m[8]];
+  return `matrix3d(${c[0]},${c[3]},${c[6]},0,${c[1]},${c[4]},${c[7]},0,${c[2]},${c[5]},${c[8]},0,0,0,0,1)`;
+}
+const VIEW = 'rotateX(-25deg) rotateY(-35deg) ';
+// calibrated: samples are already in cube axes (see calib.js); otherwise use the fixed axis mapping
+const oriented = q => { if (window.CAL) return q; const m = mapAxes(q); return ref ? qnorm(qmul(m, qinv(ref))) : m; };
+// This cube's firmware only produces a fresh orientation about every 210 ms; between those it repeats
+// the last value or drifts by ~1 degree. So only real updates become keyframes, and playback runs one
+// keyframe behind, drawing a smooth curve (Catmull-Rom) through them.
+const DELAY = 330, BIG = 3 * Math.PI / 180;
+let keys = [], lastQ = null;
+const qangle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3])));
+function addSample(t, q) {
+  q = qnorm(q);
+  const last = keys[keys.length - 1];
+  if (!last || qangle(q, last.q) > BIG || t - last.t >= 250) keys.push({ t, q });
+  while (keys.length > 4 && keys[1].t < t - 2000) keys.shift();
+}
+function sampleAt(t) {
+  if (!keys.length) return null;
+  if (t <= keys[0].t) return keys[0].q;
+  let i = keys.length - 2;
+  while (i > 0 && keys[i].t > t) i--;
+  if (i < 0 || t >= keys[keys.length - 1].t) return keys[keys.length - 1].q;
+  const k1 = keys[i], k2 = keys[i + 1], k0 = keys[i - 1] || k1, k3 = keys[i + 2] || k2;
+  const u = Math.min(1, (t - k1.t) / (k2.t - k1.t)), u2 = u * u, u3 = u2 * u;
+  const al = q => (q[0]*k1.q[0] + q[1]*k1.q[1] + q[2]*k1.q[2] + q[3]*k1.q[3]) < 0 ? q.map(v => -v) : q;
+  const [p0, p1, p2, p3] = [al(k0.q), k1.q, al(k2.q), al(k3.q)];
+  return qnorm(p1.map((_, j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u3)));
+}
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - lastFrame); lastFrame = now;
+  const q = sampleAt(Date.now() - DELAY);
+  if (q) {
+    shown = slerp(shown, oriented(q), 1 - Math.exp(-dt / 25));
+    cube.style.transform = VIEW + toCss(shown);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById('calib').onclick = () => window.recentre && window.recentre();
+for (const id of ['order', 'sx', 'sy', 'sz']) document.getElementById(id).onchange = () => { if (ref && latest) ref = mapAxes(latest); };
+document.getElementById('reset').onclick = async () => {
+  const msg = document.getElementById('resetmsg');
+  msg.textContent = 'Resetting…';
+  const r = await fetch('/reset', { method: 'POST' }).then(r => r.json()).catch(() => ({ ok: false, error: 'server not reachable' }));
+  if (!r.ok) msg.textContent = 'Reset failed: ' + r.error;
+};
+
+const movesEl = document.getElementById('moves');
+let moveCount = 0;
+document.getElementById('clear').onclick = () => { movesEl.innerHTML = ''; moveCount = 0; document.getElementById('count').textContent = 0; };
+function addMoves(ms) {
+  for (const m of ms) {
+    const s = document.createElement('span');
+    s.textContent = m + ' ';
+    movesEl.appendChild(s);
+    moveCount++;
+  }
+  document.getElementById('count').textContent = moveCount;
+  movesEl.scrollTop = movesEl.scrollHeight;
+}
+
+let samples = [];
+let setStatus = function (t, cls) { const el = document.getElementById('status'); el.textContent = t; el.className = cls || ''; }
+addEventListener('cube', ({ detail: m }) => {
+  if (m.type === 'state') {
+    setStatus(m.status, m.status === 'connected' ? 'ok' : 'warn');
+    document.getElementById('fw').textContent = m.fw || '–';
+    if (m.battery != null) {
+      document.getElementById('bat').textContent = m.battery + '%';
+      document.getElementById('batbar').style.width = Math.min(100, m.battery) + '%';
+    }
+    paint(m.facelets);
+  } else if (m.type === 'reset') {
+    document.getElementById('resetmsg').textContent = 'Screen reset to solved. Turns from here are tracked.';
+    paint(m.facelets);
+  } else if (m.type === 'gyro') {
+    latest = m.q;
+    addSample(m.t, window.CAL && window.calStep ? window.calStep(m.q) : m.q);
+    const now = performance.now();
+    samples.push(now);
+    samples = samples.filter(t => now - t < 1000);
+    document.getElementById('rate').textContent = samples.length + ' /s';
+    document.getElementById('raw').textContent = 'raw gyro: ' + m.raw.join(', ');
+    if (m.moves) addMoves(m.moves);
+    if (m.facelets) paint(m.facelets);
+  }
+});
+const _set = setStatus;
+setStatus = (t, cls) => { _set(t, cls); const s = document.getElementById('status2'); s.textContent = t; s.style.color = cls === 'ok' ? 'var(--ok)' : 'var(--warn)'; };
+// keep the screen on while connected (where the browser allows it)
+addEventListener('cube', ({ detail: m }) => { if (m.type === 'state' && m.status === 'connected' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); });
+</script>
+<script src="timer.js"></script>
+<script src="calib.js"></script>
+</body>
+</html>
