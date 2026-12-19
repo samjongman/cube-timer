@@ -34,7 +34,6 @@ window.fetch = (url, opt = {}) => {
   if (u === '/calib' && method === 'GET') { const c = load(LS.calib, null); return reply(c, c ? 200 : 404); }
   if (u === '/calib' && method === 'POST') { save(LS.calib, body); return reply({ ok: true }); }
   if (u === '/reset') {
-    if (!connected) return reply({ ok: false, error: 'cube not connected' }, 409);
     facelets = SOLVED; save(LS.state, facelets);
     emit({ type: 'reset', ok: true, facelets });
     return reply({ ok: true });
@@ -172,6 +171,7 @@ async function run() {
   running = false;
 }
 window.connectCube = connect;
+window.cubeSolved = () => { if (confirm('Is the real cube solved right now? The screen will be set to solved.')) fetch('/reset', { method: 'POST' }); };
 
 // ---------- export / import of solves (same file format as the laptop's solves.json) ----------
 window.exportSolves = async () => {
